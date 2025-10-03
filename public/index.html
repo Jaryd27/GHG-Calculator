@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NrG Welcomes You - Greenhouse Gas (GHG) Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lora&display=swap" rel="stylesheet" />
+  <style>
+    /* Layout */
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;            /* allow page to grow on short viewports */
+      font-family: sans-serif;
+      background-color: #f7f7f7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .top, .middle, .bottom {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .bottom {
+      background-color: #fff;
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      text-align: left;
+      box-sizing: border-box;
+      max-height: 78vh;            /* prevent huge overflow, scroll if needed */
+      overflow-y: auto;
+    }
+
+    /* Typography / brand */
+    .inviting-font {
+      font-family: 'Lora', serif;
+      color: #77dd77;
+      font-size: 2.2rem;
+      line-height: 1;
+    }
+
+    p.lead {
+      margin: 0;
+      color: #333;
+    }
+
+    /* Form elements */
+    form label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    input[type="text"],
+    input[type="email"] {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+      box-sizing: border-box;
+      font-size: 1rem;
+    }
+
+    /* Terms row - checkbox and text tight beside each other */
+    .terms-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;               /* small gap so text sits close to checkbox */
+      margin-top: 12px;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+    .terms-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+    .terms-row label {
+      display: inline;           /* keep label inline next to checkbox */
+      cursor: pointer;
+    }
+    .terms-row a {
+      color: #007bff;
+      text-decoration: none;
+    }
+    .terms-row a:hover {
+      text-decoration: underline;
+    }
+
+    /* Error text */
+    #errorMessage {
+      color: #b00020;
+      font-size: 0.9rem;
+      margin-top: 8px;
+      display: none;
+    }
+
+    /* Submit button */
+    button[type="submit"] {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 11px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button[type="submit"]:hover {
+      background-color: #0056b3;
+    }
+
+    /* Small screen tweak so checkbox text can wrap if absolutely required */
+    @media (max-width: 360px) {
+      .terms-row { white-space: normal; gap: 0.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top: title -->
+  <div class="top" aria-hidden="false">
+    <h1 style="margin:0;">
+      <span class="inviting-font">NrG Welcomes You</span><br />
+      <small style="font-size:2rem; color:#333;">Greenhouse Gas (GHG) Calculator</small>
+    </h1>
+  </div>
+
+  <!-- Middle: instruction -->
+  <div class="middle">
+    <p class="lead">Please fill in your details to start the questionnaire.</p>
+  </div>
+
+  <!-- Bottom: minimal login form -->
+  <div class="bottom">
+    <form id="loginForm" autocomplete="on" novalidate>
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" placeholder="Your name" required />
+
+      <label for="surname">Surname</label>
+      <input id="surname" name="surname" type="text" placeholder="Your surname" required />
+
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" placeholder="you@example.com" required />
+
+      <div class="terms-row">
+        <input id="termsCheckbox" name="accepted" type="checkbox" />
+        <label for="termsCheckbox">
+          I accept the <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
+        </label>
+      </div>
+
+      <div id="errorMessage" role="alert">Please accept the Terms &amp; Conditions before continuing.</div>
+
+      <button type="submit">Start</button>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      const form = document.getElementById('loginForm');
+      const errorEl = document.getElementById('errorMessage');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorEl.style.display = 'none';
+
+        const accepted = document.getElementById('termsCheckbox').checked;
+        if (!accepted) {
+          errorEl.textContent = 'Please accept the Terms & Conditions before continuing.';
+          errorEl.style.display = 'block';
+          return;
+        }
+
+        // collect values
+        const payload = {
+          name: document.getElementById('name').value.trim(),
+          surname: document.getElementById('surname').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          accepted: true
+        };
+
+        // basic client-side validation
+        if (!payload.name || !payload.surname || !payload.email) {
+          errorEl.textContent = 'Please complete name, surname and email.';
+          errorEl.style.display = 'block';
+          return;
+        }
+
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const json = await res.json();
+
+          if (res.ok && json.userId) {
+            // store userId for later pages
+            try { sessionStorage.setItem('userId', json.userId); } catch (err) { /* ignore storage errors */ }
+
+            // go to page 2 (details)
+            window.location.href = '/page2.html';
+          } else {
+            // show server-provided error or fallback message
+            errorEl.textContent = json.error || 'Login failed. Please check your input.';
+            errorEl.style.display = 'block';
+          }
+        } catch (err) {
+          console.error('Network/login error:', err);
+          errorEl.textContent = 'Network error. Please try again later.';
+          errorEl.style.display = 'block';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

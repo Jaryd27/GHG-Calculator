@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NRG Questionnaire - Energy & Fuel Usage</title>
+  <link rel="stylesheet" href="/styles/style.css" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f5f5f5;
+    }
+
+    .form-wrapper {
+      width: 100%;
+      max-width: 650px;
+      padding: 2rem;
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 2rem;
+      font-family: 'Lora', serif;
+      color: #77dd77;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+    }
+
+    label {
+      margin-top: 1rem;
+      margin-bottom: 0.3rem;
+      font-weight: bold;
+    }
+
+    input[type="number"], select {
+      padding: 0.5rem;
+      font-size: 1rem;
+      width: 100%;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      margin-bottom: 0.5rem;
+      height: 40px;
+      box-sizing: border-box;
+    }
+
+    .fuel-entry {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .fuel-entry select,
+    .fuel-entry input[type="number"] {
+      flex: 1;
+      margin-bottom: 0;
+    }
+
+    .remove-fuel-btn {
+      height: 40px;
+      background-color: #dc3545;
+      border: none;
+      color: white;
+      padding: 0 20px;
+      font-size: 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      margin-top: 0px;
+    }
+
+    .remove-fuel-btn:hover {
+      background-color: #a71d2a;
+    }
+
+    button[type="button"],
+    button[type="submit"] {
+      margin-top: 1.5rem;
+      padding: 0.75rem;
+      font-size: 1rem;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      align-self: center;
+    }
+
+    button[type="button"]:hover,
+    button[type="submit"]:hover {
+      background-color: #0056b3;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-wrapper">
+    <h1>Electricity & Fuel Consumption</h1>
+    <form id="energyForm">
+      <!-- Electricity -->
+      <label for="electricity">1. What is your annual electricity consumption (kWh)?</label>
+      <input type="number" id="electricity" name="electricity" placeholder="Enter kWh" min="0" required />
+
+      <!-- Fuel Usage Yes/No -->
+      <label>2. Do you use any fuel for generating electricity, HVAC, or to power any machines?</label>
+      <select id="fuelYesNo" disabled required>
+        <option value="">Loading fuels...</option>
+      </select>
+
+      <div id="fuelContainer" class="hidden">
+        <div id="fuelList"></div>
+        <button type="button" id="addFuelBtn">Add Another Fuel</button>
+      </div>
+
+      <button type="submit">Continue</button>
+    </form>
+  </div>
+
+  <script>
+    const fuelContainer = document.getElementById('fuelContainer');
+    const addFuelBtn = document.getElementById('addFuelBtn');
+    const fuelYesNo = document.getElementById('fuelYesNo');
+    const fuelList = document.getElementById('fuelList');
+
+    let fuelFactors = {}; // Populated from DB
+
+    async function loadFuelFactors() {
+      try {
+        const res = await fetch('/api/Fuels');
+        if (!res.ok) throw new Error('Failed to load fuels');
+        const data = await res.json();
+
+        data.forEach(f => {
+          const key = f.Fuel.toLowerCase();
+          fuelFactors[key] = {
+            tCO2: { ton: f["ton [tCO2]"], kg: f["kg [tCO2]"], L: f["L [tCO2]"], kWh: f["kWh [tCO2]"] },
+            tCH4: { ton: f["ton [tCH4]"], kg: f["kg [tCH4]"], L: f["L [tCH4]"], kWh: f["kWh [tCH4]"] },
+            tN2O: { ton: f["ton [tN2O]"], kg: f["kg [tN2O]"], L: f["L [tN2O]"], kWh: f["kWh [tN2O]"] },
+            tCO2e: { tCO2: f["tCO2_tCO2e"], tCH4: f["tCH4_tCO2e"], tN2O: f["tN2O_tCO2e"] }
+          };
+        });
+
+        // Populate the fuelYesNo select now
+        fuelYesNo.innerHTML = `
+          <option value="">Select</option>
+          <option value="no">No</option>
+          <option value="yes">Yes</option>
+        `;
+        fuelYesNo.disabled = false;
+
+      } catch (err) {
+        console.error(err);
+        alert('Error loading fuel data.');
+      }
+    }
+
+    loadFuelFactors();
+
+    function createFuelEntry() {
+      const div = document.createElement('div');
+      div.className = 'fuel-entry';
+
+      const fuelSelect = document.createElement('select');
+      fuelSelect.name = 'fuelType[]';
+      fuelSelect.required = true;
+      fuelSelect.innerHTML = `
+        <option value="">Select Fuel</option>
+        ${Object.keys(fuelFactors).map(f => `<option value="${f}">${f.charAt(0).toUpperCase() + f.slice(1)}</option>`).join('')}
+      `;
+      div.appendChild(fuelSelect);
+
+      const fuelAmount = document.createElement('input');
+      fuelAmount.type = 'number';
+      fuelAmount.name = 'fuelAmount[]';
+      fuelAmount.placeholder = 'Amount';
+      fuelAmount.min = '0';
+      fuelAmount.required = true;
+      div.appendChild(fuelAmount);
+
+      const fuelUnit = document.createElement('select');
+      fuelUnit.name = 'fuelUnit[]';
+      fuelUnit.required = true;
+      fuelUnit.innerHTML = `
+        <option value="">Unit</option>
+        <option value="ton">Tonnes</option>
+        <option value="kg">kg</option>
+        <option value="L">Litres</option>
+        <option value="kWh">kWh</option>
+      `;
+      div.appendChild(fuelUnit);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'remove-fuel-btn';
+      removeBtn.textContent = 'Remove';
+      removeBtn.addEventListener('click', () => div.remove());
+      div.appendChild(removeBtn);
+
+      return div;
+    }
+
+    fuelYesNo.addEventListener('change', () => {
+      if (fuelYesNo.value === 'yes') {
+        fuelContainer.classList.remove('hidden');
+        if (fuelList.children.length === 0) fuelList.appendChild(createFuelEntry());
+      } else {
+        fuelContainer.classList.add('hidden');
+        fuelList.innerHTML = '';
+      }
+    });
+
+    addFuelBtn.addEventListener('click', () => fuelList.appendChild(createFuelEntry()));
+
+    document.getElementById('energyForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const electricity = parseFloat(document.getElementById('electricity').value);
+      if (isNaN(electricity) || electricity < 0) {
+        alert('Please enter electricity consumption.');
+        return;
+      }
+      const electricityCO2 = electricity * 0.997 / 1000;
+
+      let totalTCO2 = 0, totalTCH4 = 0, totalTN2O = 0, totalCO2e = 0;
+
+      if (fuelYesNo.value === 'yes') {
+        const fuelTypes = Array.from(document.getElementsByName('fuelType[]')).map(el => el.value);
+        const fuelAmounts = Array.from(document.getElementsByName('fuelAmount[]')).map(el => parseFloat(el.value));
+        const fuelUnits = Array.from(document.getElementsByName('fuelUnit[]')).map(el => el.value);
+
+        for (let i = 0; i < fuelTypes.length; i++) {
+          const type = fuelTypes[i];
+          const amount = fuelAmounts[i];
+          const unit = fuelUnits[i];
+
+          if (!type || isNaN(amount) || !unit) {
+            alert('Please complete all fuel fields.');
+            return;
+          }
+
+          const factors = fuelFactors[type];
+          const tCO2 = amount * factors.tCO2[unit];
+          const tCH4 = amount * factors.tCH4[unit];
+          const tN2O = amount * factors.tN2O[unit];
+
+          totalTCO2 += tCO2;
+          totalTCH4 += tCH4;
+          totalTN2O += tN2O;
+
+          totalCO2e += tCO2 * factors.tCO2e.tCO2 + tCH4 * factors.tCO2e.tCH4 + tN2O * factors.tCO2e.tN2O;
+        }
+      }
+
+      const grandTotalCO2e = electricityCO2 + totalCO2e;
+
+      // Save to session storage
+      sessionStorage.setItem('electricityCO2', electricityCO2);
+      sessionStorage.setItem('fuelTCO2', totalTCO2);
+      sessionStorage.setItem('fuelTCH4', totalTCH4);
+      sessionStorage.setItem('fuelTN2O', totalTN2O);
+      sessionStorage.setItem('fuelCO2e', totalCO2e);
+      sessionStorage.setItem('carbonScore', grandTotalCO2e);
+
+      window.location.href = '/page4.html';
+    });
+  </script>
+</body>
+</html>

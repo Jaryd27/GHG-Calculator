@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NRG Questionnaire - Carbon Offsets</title>
+  <link rel="stylesheet" href="/styles/style.css" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f5f5f5;
+    }
+    .form-wrapper { width: 100%; max-width: 650px; padding: 2rem; background-color: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h1 { text-align: center; margin-bottom: 2rem; font-family: 'Lora', serif; color: #77dd77; }
+    form { display: flex; flex-direction: column; }
+    label { margin-top: 1rem; margin-bottom: 0.3rem; font-weight: bold; }
+    select, input[type="number"] { padding: 0.5rem; font-size: 1rem; width: 100%; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 0.5rem; height: 40px; box-sizing: border-box; }
+    .renewable-block { border: 1px solid #ccc; padding: 15px; border-radius: 10px; margin-top: 10px; background-color: #f9f9f9; }
+    .flex-row { display: flex; gap: 10px; align-items: center; margin-top: 5px; }
+    .remove-btn { height: 36px; background-color: #dc3545; border: none; color: white; padding: 0 20px; font-size: 0.9rem; border-radius: 6px; cursor: pointer; transition: background-color 0.3s ease; margin-top: 10px; }
+    .remove-btn:hover { background-color: #a71d2a; }
+    .add-btn { margin-top: 1rem; padding: 0.75rem; font-size: 1rem; background-color: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s ease; align-self: center; }
+    .add-btn:hover { background-color: #1e7e34; }
+    button[type="submit"] { margin-top: 1.5rem; padding: 0.75rem; font-size: 1rem; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s ease; align-self: center; }
+    button[type="submit"]:hover { background-color: #0056b3; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="form-wrapper">
+    <h1>Carbon Offsets</h1>
+    <form id="offsetsForm">
+      <!-- Renewable Energy Question -->
+      <label for="hasRenewable">1. Do you make use of any renewable energy sources?</label>
+      <select id="hasRenewable" required>
+        <option value="">Select an option</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+
+      <div id="renewable-section" class="hidden">
+        <div id="renewable-list"></div>
+        <button type="button" class="add-btn" id="addRenewableBtn" disabled>+ Add Another Renewable Source</button>
+      </div>
+
+      <!-- Carbon Credits Question -->
+      <label for="hasCredits">2. Do you buy any carbon credits to offset your carbon emissions?</label>
+      <select id="hasCredits" required>
+        <option value="">Select an option</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+
+      <div id="credits-section" class="hidden">
+        <label for="creditsAmount">Annual carbon credits purchased (tonnes CO₂e):</label>
+        <input type="number" id="creditsAmount" min="0" step="any" placeholder="Enter amount" />
+      </div>
+
+      <button type="submit">Continue</button>
+    </form>
+  </div>
+
+  <script>
+    const hasRenewable = document.getElementById('hasRenewable');
+    const renewableSection = document.getElementById('renewable-section');
+    const renewableList = document.getElementById('renewable-list');
+    const addRenewableBtn = document.getElementById('addRenewableBtn');
+    const hasCredits = document.getElementById('hasCredits');
+    const creditsSection = document.getElementById('credits-section');
+    const offsetsForm = document.getElementById('offsetsForm');
+
+    // Will be filled from DB: { key: { display: "Solar PV", kWh: 0.000999, MWh: 0.997, GWh: 997 }, ... }
+    let renewableFactors = {};
+    let renewLoaded = false;
+
+    async function loadRenewables() {
+      try {
+        const res = await fetch('/api/Renewables');
+        if (!res.ok) throw new Error('Failed to load renewables');
+        const rows = await res.json();
+
+        rows.forEach(r => {
+          const name = (r.Renewable || r.renewable || '').toString();
+          if (!name) return;
+          const key = name.toLowerCase().trim();
+          renewableFactors[key] = {
+            display: name,
+            kWh: Number(r.kWh ?? r.KWh ?? r.KWH ?? 0),
+            MWh: Number(r.MWh ?? r.MWH ?? 0),
+            GWh: Number(r.GWh ?? r.GWH ?? 0)
+          };
+        });
+
+        // enable adding blocks once data is ready
+        addRenewableBtn.disabled = false;
+        renewLoaded = true;
+      } catch (err) {
+        console.error('Renewables load error:', err);
+        alert('Error loading renewables data.');
+      }
+    }
+
+    function addRenewableBlock() {
+      if (!renewLoaded) {
+        alert('Renewable options are still loading. Please try again in a moment.');
+        return;
+      }
+
+      const block = document.createElement('div');
+      block.classList.add('renewable-block');
+
+      // Build dynamic options from DB (skip rows with zeroed factors if desired)
+      const optionsHtml = Object.keys(renewableFactors)
+        .map(k => `<option value="${k}">${renewableFactors[k].display}</option>`)
+        .join('');
+
+      block.innerHTML = `
+        <label>Renewable Source:</label>
+        <select class="sourceType">
+          ${optionsHtml}
+        </select>
+
+        <label style="margin-top:10px;">Annual Consumption:</label>
+        <div class="flex-row">
+          <input type="number" class="consumptionAmount" min="0" step="any" placeholder="Enter amount" />
+          <select class="unitType">
+            <option value="kWh">kWh</option>
+            <option value="MWh">MWh</option>
+            <option value="GWh">GWh</option>
+          </select>
+        </div>
+
+        <button type="button" class="remove-btn">Remove</button>
+      `;
+
+      block.querySelector('.remove-btn').addEventListener('click', () => {
+        renewableList.removeChild(block);
+      });
+
+      renewableList.appendChild(block);
+    }
+
+    hasRenewable.addEventListener('change', () => {
+      if (hasRenewable.value === 'yes') {
+        renewableSection.classList.remove('hidden');
+        if (renewableList.children.length === 0) addRenewableBlock();
+      } else {
+        renewableSection.classList.add('hidden');
+        renewableList.innerHTML = '';
+      }
+    });
+
+    hasCredits.addEventListener('change', () => {
+      if (hasCredits.value === 'yes') {
+        creditsSection.classList.remove('hidden');
+      } else {
+        creditsSection.classList.add('hidden');
+        document.getElementById('creditsAmount').value = '';
+      }
+    });
+
+    addRenewableBtn.addEventListener('click', addRenewableBlock);
+
+    offsetsForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      let totalOffsetsTonnes = 0;
+
+      // Renewables from DB factors: tonnes CO2e per selected unit
+      if (hasRenewable.value === 'yes') {
+        const blocks = renewableList.querySelectorAll('.renewable-block');
+        if (blocks.length === 0) {
+          alert('Please add at least one renewable source.');
+          return;
+        }
+        blocks.forEach(block => {
+          const srcKey = block.querySelector('.sourceType').value;  // lowercased key
+          const amount = parseFloat(block.querySelector('.consumptionAmount').value);
+          const unit = block.querySelector('.unitType').value;      // "kWh" | "MWh" | "GWh"
+          if (!srcKey || isNaN(amount) || amount <= 0 || !unit) return;
+
+          const factors = renewableFactors[srcKey];
+          const perUnitTonnes = factors[unit]; // already in tonnes per unit (per your table)
+          totalOffsetsTonnes += amount * perUnitTonnes;
+        });
+      }
+
+      // Carbon Credits (already in tonnes)
+      let creditsTonnes = 0;
+      if (hasCredits.value === 'yes') {
+        const amount = parseFloat(document.getElementById('creditsAmount').value);
+        if (!isNaN(amount) && amount > 0) {
+          creditsTonnes = amount;
+        }
+      }
+
+      const grandTotalTonnes = totalOffsetsTonnes + creditsTonnes;
+
+      // Save as kg to session (kept as-is for compatibility with page5)
+      sessionStorage.setItem('carbonOffsets', (grandTotalTonnes * 1000).toString());
+      // Optional: keep a breakdown for DB write later
+      sessionStorage.setItem('renewableOffsetsTonnes', totalOffsetsTonnes.toString());
+      sessionStorage.setItem('creditOffsetsTonnes', creditsTonnes.toString());
+
+      window.location.href = '/page5.html';
+    });
+
+    // Load DB-backed renewables on page load
+    window.addEventListener('DOMContentLoaded', loadRenewables);
+  </script>
+</body>
+</html>
