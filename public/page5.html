@@ -3,88 +3,121 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>NrG Questionnaire - Results</title>
-  <link rel="stylesheet" href="/styles/style.css" />
+  <title>NRG Questionnaire - Results</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     body {
-      margin: 0;
-      padding: 0;
+      margin:0; padding:0;
       font-family: Arial, sans-serif;
-      background-color: #f5f5f5;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
+      background:#f5f5f5;
+      display:flex; justify-content:center; align-items:flex-start;
+      min-height:100vh;
     }
-
     .container {
-      background-color: #fff;
-      padding: 30px 40px;
-      border-radius: 20px;
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
-      text-align: center;
-      max-width: 600px;
-      width: 90%;
+      background:white;
+      padding:30px 40px;
+      border-radius:12px;
+      box-shadow:0 8px 16px rgba(0,0,0,0.15);
+      width:95%; max-width:1200px;
+      margin:40px 0;
+      position:relative;
     }
-
-    h1 {
-      margin-top: 0;
-      font-family: 'Lora', serif;
-      color: #77dd77;
+    h1,h2 {
+      color:#77dd77; font-family:'Lora',serif; text-align:center;
+      margin-bottom:20px;
     }
-
-    .result-row {
-      font-size: 18px;
-      margin: 15px 0;
+    h2{margin-top:60px;}
+    .chart-row {
+      display:flex; justify-content:space-between; align-items:center;
+      gap:20px; margin-bottom:40px;
     }
-
-    #classification {
-      font-weight: bold;
-      font-size: 20px;
-      margin-top: 20px;
+    .left-panel{flex:0.65;}
+    .right-panel{
+      flex:0.35; text-align:center;
+      display:flex; flex-direction:column;
+      justify-content:center; align-items:center;
     }
-
-    #recommendations {
-      text-align: left;
-      margin-top: 25px;
+    canvas{width:100%!important; height:500px!important;}
+    table{
+      margin:20px auto; border-collapse:collapse; width:90%; font-size:15px;
     }
-
-    #recommendations h3 {
-      margin-bottom: 10px;
+    table,th,td{border:1px solid #ccc;}
+    th,td{padding:8px 10px; text-align:center;}
+    th{background:#f0f0f0;}
+    .text-block {
+      width:90%;
+      margin:0 auto 15px auto;
+      text-align:justify;
+      font-size:15px;
+      color:#333;
+      line-height:1.5;
     }
-
-    .button-group {
-      margin-top: 30px;
+    .button-group{
+      margin-top:40px;
+      display:flex;
+      justify-content:center;
+      gap:20px;
     }
-
-    .button-group button {
-      padding: 10px 20px;
-      margin: 5px;
-      font-size: 16px;
-      cursor: pointer;
-      border: none;
-      background-color: #007BFF;
-      color: white;
-      border-radius: 6px;
-      transition: background-color 0.3s ease;
+    .button-group button{
+      padding:10px 25px; font-size:16px;
+      cursor:pointer; border:none; background:#007BFF; color:white;
+      border-radius:6px; transition:background-color .3s;
     }
-
-    .button-group button:hover {
-      background-color: #0056b3;
+    .button-group button:hover{background:#0056b3;}
+    @media(max-width:900px){
+      .chart-row{flex-direction:column; align-items:center;}
+      .left-panel,.right-panel{flex:1;width:100%;}
+      canvas{height:400px!important;}
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Carbon Footprint Results</h1>
+    <h1>Overview of CO₂e Emissions</h1>
 
-    <div class="result-row" id="total-emissions"></div>
-    <div class="result-row" id="total-offsets"></div>
-    <div class="result-row" id="net-emissions"></div>
-    <div id="classification"></div>
+    <!-- ================= TOP CHART (CO2e totals) ================= -->
+    <div class="chart-row">
+      <div class="left-panel">
+        <canvas id="emissionsChart"></canvas>
+      </div>
+      <div class="right-panel">
+        <div class="text-block">
+          <p><strong>This report provides an analysis of your company’s CO₂-equivalent* emissions over the last calendar year.</strong></p>
+          <p>Your company’s overall CO₂e emissions over the last year are as captured in the table below:</p>
+        </div>
 
-    <div id="recommendations"></div>
+        <table>
+          <tr><th>Category</th><th>CO₂e (tonnes)</th></tr>
+          <tr><td>Total CO₂e Emissions</td><td id="co2e"></td></tr>
+          <tr id="creditRow" style="display:none;"><td>Carbon Credit Offsets</td><td id="creditOffsets"></td></tr>
+          <tr id="renewableRow" style="display:none;"><td>Renewable Energy Offsets</td><td id="renewableOffsets"></td></tr>
+          <tr><th>Net CO₂e Emissions</th><th id="net"></th></tr>
+        </table>
 
+        <div class="text-block" style="font-size:14px; color:#555; margin-top:10px;">
+          <p><em>* Global Warming Potential (GWP)</em> is a metric that compares the radiative forcing of a tonne of a greenhouse gas over a given period (e.g., 100 years for the purpose of annual greenhouse gas inventory) to a tonne of Carbon Dioxide. By using GWPs, greenhouse gas emissions can be standardised to a carbon dioxide equivalent (CO₂-eq).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SECOND TABLE (with text on left) ================= -->
+    <h2>Annual GHG Emissions Report</h2>
+    <div class="chart-row">
+      <div class="left-panel">
+        <div class="text-block">
+          <p><strong>This report provides an overview of your company’s GHG emissions report.</strong> The GHG report captures CO₂, CH₄, and N₂O.</p>
+          <p>Your company’s overall GHG report output is captured in the adjacent table:</p>
+          <p>This GHG report only includes Scope 1 emissions to align with South African GHG reporting standards as prescribed by the DFFE. This includes stationary combustion emissions, fugitive emissions, and production emissions. This does not include mobile emissions.</p>
+        </div>
+      </div>
+      <div class="right-panel">
+        <table id="ghgTable" style="max-width:700px;">
+          <tr><th>Fuel</th><th>CO₂ (t)</th><th>CH₄ (t)</th><th>N₂O (t)</th></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Buttons now at bottom -->
     <div class="button-group">
       <button id="contactBtn">Contact NRG</button>
       <button id="exitBtn">Exit</button>
@@ -92,75 +125,75 @@
   </div>
 
   <script>
-    // Get stored values
-    const totalEmissions = parseFloat(sessionStorage.getItem('carbonScore'));
-    const totalOffsets = parseFloat(sessionStorage.getItem('carbonOffsets'));
+    // ========== Retrieve stored values ==========
+    const totalEmissions = parseFloat(sessionStorage.getItem('carbonScore')) || 0;
+    const electricityCO2 = parseFloat(sessionStorage.getItem('electricityCO2')) || 0;
+    const creditOffsets = parseFloat(sessionStorage.getItem('creditOffsetsTonnes')) || 0;
+    const renewableOffsets = parseFloat(sessionStorage.getItem('renewableOffsetsTonnes')) || 0;
+    const fuelBreakdown = JSON.parse(sessionStorage.getItem('fuelBreakdown')||'[]');
+    const netEmissions = (totalEmissions - creditOffsets - renewableOffsets).toFixed(2);
 
-    // Handle missing data
-    if (isNaN(totalEmissions)) {
-      alert('Carbon emissions data missing. Please complete the questionnaire.');
-      window.location.href = '/index.html';
-    }
-    if (isNaN(totalOffsets)) {
-      alert('Carbon offsets data missing. Please complete the questionnaire.');
-      window.location.href = '/page4.html';
-    }
+    // ========== Update main table ==========
+    document.getElementById('co2e').textContent = totalEmissions.toFixed(2);
+    document.getElementById('net').textContent = netEmissions;
+    if(creditOffsets>0){document.getElementById('creditRow').style.display='';document.getElementById('creditOffsets').textContent=creditOffsets.toFixed(2);}
+    if(renewableOffsets>0){document.getElementById('renewableRow').style.display='';document.getElementById('renewableOffsets').textContent=renewableOffsets.toFixed(2);}
 
-    // Calculate net emissions
-    const netEmissions = (totalEmissions - (totalOffsets / 1000)).toFixed(2); // offsets stored in kg, convert to tonnes
+    // ========== MAIN CO₂e CHART ==========
+    const labels=[],data=[],colors=[];
+    if(electricityCO2>0){labels.push('Electricity');data.push(electricityCO2);colors.push('#77dd77');}
+    fuelBreakdown.forEach((f,i)=>{if(f.co2e>0){labels.push(f.name[0].toUpperCase()+f.name.slice(1));data.push(f.co2e);colors.push(['#ffb347','#aec6cf','#cfcfc4','#ff6961','#84b6f4'][i%5]);}});
+    labels.push('Total Emissions');data.push(totalEmissions);colors.push('#9999ff');
+    if(creditOffsets>0){labels.push('Carbon Credit Offsets');data.push(-creditOffsets);colors.push('#ffd966');}
+    if(renewableOffsets>0){labels.push('Renewable Offsets');data.push(-renewableOffsets);colors.push('#a2c2e1');}
+    labels.push('Net Emissions');data.push(parseFloat(netEmissions));colors.push('#ff6961');
 
-    // Update DOM
-    document.getElementById('total-emissions').textContent = `Overall Carbon Emissions: ${totalEmissions.toLocaleString()} tonnes CO₂e`;
-    document.getElementById('total-offsets').textContent = `Overall Carbon Offsets: ${(totalOffsets / 1000).toFixed(2).toLocaleString()} tonnes CO₂e`;
-    document.getElementById('net-emissions').textContent = `Net Carbon Emissions (Emissions minus Offsets): ${netEmissions.toLocaleString()} tonnes CO₂e`;
+    new Chart(document.getElementById('emissionsChart'),{
+      type:'bar',
+      data:{labels,datasets:[{label:'CO₂e (tonnes)',data,backgroundColor:colors,borderColor:'#444',borderWidth:1}]},
+      options:{
+        indexAxis:'y',maintainAspectRatio:false,responsive:true,
+        scales:{x:{beginAtZero:true,title:{display:true,text:'CO₂e (tonnes)'}}},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.x.toFixed(2)} t CO₂e`}}}
+      }
+    });
 
-    // Classification logic
-    let classification = '';
-    let recommendations = '';
-
-    if (netEmissions < 0) {
-      classification = "🌟 Carbon Negative! Excellent work reducing emissions beyond your footprint.";
-      recommendations = `
-        <ul>
-          <li>Keep up the great renewable initiatives.</li>
-          <li>Consider promoting your carbon-negative status publicly.</li>
-        </ul>`;
-    } else if (netEmissions < 10) {
-      classification = "🌱 Carbon Hero";
-      recommendations = `
-        <ul>
-          <li>Maintain your sustainable practices.</li>
-          <li>Explore additional renewable options to reduce further.</li>
-        </ul>`;
-    } else if (netEmissions < 30) {
-      classification = "⚖️ Average Emitter";
-      recommendations = `
-        <ul>
-          <li>Optimize energy use and renewables.</li>
-          <li>Consider more carbon credits or offset projects.</li>
-          <li>Contact NRG consultants for tailored advice.</li>
-        </ul>`;
-    } else {
-      classification = "🔥 High Emitter";
-      recommendations = `
-        <ul>
-          <li>Urgent action needed to reduce emissions.</li>
-          <li>Review energy usage of all machines, appliances, and activities.</li>
-          <li>Engage NRG to develop a carbon reduction roadmap.</li>
-        </ul>`;
+    // ========== Populate GHG table ==========
+    const ghgLabels=[],co2Data=[],ch4Data=[],n2oData=[];
+    fuelBreakdown.forEach(f=>{
+      if(f.tCO2||f.tCH4||f.tN2O){
+        ghgLabels.push(f.name[0].toUpperCase()+f.name.slice(1));
+        co2Data.push(f.tCO2||0);
+        ch4Data.push(f.tCH4||0);
+        n2oData.push(f.tN2O||0);
+      }
+    });
+    const totalTCO2=parseFloat(sessionStorage.getItem('fuelTCO2'))||0;
+    const totalTCH4=parseFloat(sessionStorage.getItem('fuelTCH4'))||0;
+    const totalTN2O=parseFloat(sessionStorage.getItem('fuelTN2O'))||0;
+    if(ghgLabels.length){
+      ghgLabels.push('Total');
+      co2Data.push(totalTCO2);
+      ch4Data.push(totalTCH4);
+      n2oData.push(totalTN2O);
     }
 
-    document.getElementById('classification').textContent = `Classification: ${classification}`;
-    document.getElementById('recommendations').innerHTML = `<h3>Recommendations:</h3>${recommendations}`;
+    const ghgTable=document.getElementById('ghgTable');
+    for(let i=0;i<ghgLabels.length;i++){
+  const row=document.createElement('tr');
+  row.innerHTML = `
+    <td>${ghgLabels[i]}</td>
+    <td>${co2Data[i].toFixed(3)}</td>
+    <td>${ch4Data[i].toFixed(6)}</td>
+    <td>${n2oData[i].toFixed(6)}</td>
+  `;
+  ghgTable.appendChild(row);
+}
+
 
     // Buttons
-    document.getElementById('contactBtn').onclick = () => {
-      window.open('https://nrgeneration.co.za/contact-us/', '_blank');
-    };
-
-    document.getElementById('exitBtn').onclick = () => {
-      window.location.href = '/index.html';
-    };
+    document.getElementById('contactBtn').onclick=()=>window.open('https://nrgeneration.co.za/contact-us/','_blank');
+    document.getElementById('exitBtn').onclick=()=>window.location.href='/index.html';
   </script>
 </body>
 </html>

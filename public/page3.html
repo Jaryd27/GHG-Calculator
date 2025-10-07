@@ -234,9 +234,10 @@
         alert('Please enter electricity consumption.');
         return;
       }
-      const electricityCO2 = electricity * 0.997 / 1000;
+      const electricityCO2 = electricity * 0.997 / 1000; // grid factor conversion
 
       let totalTCO2 = 0, totalTCH4 = 0, totalTN2O = 0, totalCO2e = 0;
+      const fuelBreakdown = [];
 
       if (fuelYesNo.value === 'yes') {
         const fuelTypes = Array.from(document.getElementsByName('fuelType[]')).map(el => el.value);
@@ -258,11 +259,21 @@
           const tCH4 = amount * factors.tCH4[unit];
           const tN2O = amount * factors.tN2O[unit];
 
+          const fuelCO2e = tCO2 * factors.tCO2e.tCO2 + tCH4 * factors.tCO2e.tCH4 + tN2O * factors.tCO2e.tN2O;
+
           totalTCO2 += tCO2;
           totalTCH4 += tCH4;
           totalTN2O += tN2O;
+          totalCO2e += fuelCO2e;
 
-          totalCO2e += tCO2 * factors.tCO2e.tCO2 + tCH4 * factors.tCO2e.tCH4 + tN2O * factors.tCO2e.tN2O;
+          // Save per-fuel breakdown
+          fuelBreakdown.push({
+            name: type,
+            tCO2,
+            tCH4,
+            tN2O,
+            co2e: fuelCO2e
+          });
         }
       }
 
@@ -275,6 +286,7 @@
       sessionStorage.setItem('fuelTN2O', totalTN2O);
       sessionStorage.setItem('fuelCO2e', totalCO2e);
       sessionStorage.setItem('carbonScore', grandTotalCO2e);
+      sessionStorage.setItem('fuelBreakdown', JSON.stringify(fuelBreakdown)); // key for Page 5
 
       window.location.href = '/page4.html';
     });
